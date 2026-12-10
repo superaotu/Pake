@@ -235,6 +235,9 @@ jobs:
 
           Write-Host "Running: node dist/cli.js $($cliArgs -join ' ')"
           node dist/cli.js $cliArgs
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
           # Give the ARM64 MSI an architecture-specific name so it can never
           # collide with (or overwrite) the x64 artifact.
@@ -248,8 +251,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Get-ChildItem -Path . -Recurse -File -Include *.msi,*-setup.exe |
-            Select-Object -ExpandProperty FullName
+          Write-Host "Workspace: $env:GITHUB_WORKSPACE"
+          Get-ChildItem -Path . -Force | Select-Object Mode, Length, Name
+          Get-ChildItem -Path src-tauri/target -Recurse -File -Include *.msi,*-setup.exe,*.exe -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length
 
       - name: Upload DMG (macOS)
         if: runner.os == 'macOS'
