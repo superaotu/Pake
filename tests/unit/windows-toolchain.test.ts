@@ -31,12 +31,10 @@ const makeWinBuilder = (targets: string, windowsToolchain?: 'msvc' | 'gnu') =>
     windowsToolchain,
   } as PakeAppOptions);
 
-describe('WinBuilder MSI file name', () => {
-  it('uses the WiX arch names (x64/arm64) so the built MSI is found', () => {
-    expect(makeWinBuilder('x64').getFileName()).toBe('Demo_1.0.0_x64_en-US');
-    expect(makeWinBuilder('arm64').getFileName()).toBe(
-      'Demo_1.0.0_arm64_en-US',
-    );
+describe('WinBuilder NSIS file name', () => {
+  it('uses the Windows arch names (x64/arm64) so the built setup.exe is found', () => {
+    expect(makeWinBuilder('x64').getFileName()).toBe('Demo_1.0.0_x64');
+    expect(makeWinBuilder('arm64').getFileName()).toBe('Demo_1.0.0_arm64');
   });
 });
 
@@ -331,18 +329,18 @@ describe('WinBuilder raw binary WebView2Loader.dll', () => {
     const successSpy = vi.spyOn(logger, 'success').mockImplementation(() => {});
     const { releaseDir, outDir } = await createFixture('x86_64-pc-windows-gnu');
     await fsExtra.outputFile(
-      path.join(releaseDir, 'bundle', 'msi', 'Demo_1.0.0_x64_en-US.msi'),
-      'msi',
+      path.join(releaseDir, 'bundle', 'nsis', 'Demo_1.0.0_x64-setup.exe'),
+      'setup',
     );
     // copyBuildArtifacts writes the installer relative to the cwd.
     process.chdir(outDir);
     const builder = makeBuilder(outDir, 'gnu', { keepBinary: true });
 
-    await (builder as any).copyBuildArtifacts('msi');
+    await (builder as any).copyBuildArtifacts('nsis');
 
     const artifacts = builder.getArtifacts();
     expect(artifacts.map((artifact) => artifact.format)).toEqual([
-      'msi',
+      'exe',
       'binary',
       'dll',
     ]);

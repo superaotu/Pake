@@ -239,10 +239,10 @@ jobs:
             exit $LASTEXITCODE
           }
 
-          # Give the ARM64 MSI an architecture-specific name so it can never
-          # collide with (or overwrite) the x64 artifact.
+          # Give the ARM64 setup bundle an architecture-specific name so it can
+          # never collide with (or overwrite) the x64 artifact.
           if ($isArm64) {
-            Move-Item -Path "$($env:INPUT_NAME).msi" -Destination "$($env:INPUT_NAME)_arm64.msi" -Force
+            Move-Item -Path "$($env:INPUT_NAME).exe" -Destination "$($env:INPUT_NAME)_arm64.exe" -Force
           }
 
           git checkout -- src-tauri/Cargo.lock
@@ -301,13 +301,14 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-      - name: Upload MSI (Windows)
+      - name: Upload Windows Setup
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v6
         with:
           name: ${{ inputs.name }}-Windows${{ runner.arch == 'ARM64' && '-arm64' || '' }}
           path: |
-            **/*.msi
+            *.exe
             **/*-setup.exe
+            **/*.msi
           retention-days: 3
           if-no-files-found: error

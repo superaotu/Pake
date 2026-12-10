@@ -364,63 +364,64 @@ jobs:
           INPUT_HEIGHT: ${{ inputs.height }}
         run: |
           # Use title as app product name on Windows to preserve display casing
-          $args = $env:INPUT_URL, "--name", $env:INPUT_TITLE
+          $cliArgs = $env:INPUT_URL, "--name", $env:INPUT_TITLE
 
           # Auto-detect local icon or use provided icon
           if (-not [string]::IsNullOrEmpty($env:INPUT_ICON)) {
-            $args += "--icon", $env:INPUT_ICON
+            $cliArgs += "--icon", $env:INPUT_ICON
           } elseif (Test-Path "src-tauri\png\$($env:INPUT_NAME)_256.ico") {
-            $args += "--icon", "src-tauri\png\$($env:INPUT_NAME)_256.ico"
+            $cliArgs += "--icon", "src-tauri\png\$($env:INPUT_NAME)_256.ico"
           }
 
           if ($env:INPUT_NEW_WINDOW -eq "true") {
-            $args += "--new-window"
+            $cliArgs += "--new-window"
           }
 
           if ($env:INPUT_INCOGNITO -eq "true") {
-            $args += "--incognito"
+            $cliArgs += "--incognito"
           }
 
-          $args += "--width", $env:INPUT_WIDTH
-          $args += "--height", $env:INPUT_HEIGHT
+          $cliArgs += "--width", $env:INPUT_WIDTH
+          $cliArgs += "--height", $env:INPUT_HEIGHT
 
           $arch = if ($env:RUNNER_ARCH -eq "ARM64") { "arm64" } else { "x64" }
-          $args += "--targets", $arch
+          $cliArgs += "--targets", $arch
 
-          node dist/cli.js $args
+          node dist/cli.js $cliArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           New-Item -Path "output\windows" -ItemType Directory -Force
 
-          # The CLI copies the MSI to project root and removes it from bundle directory
-          # Check project root first, then fallback to bundle directories
-          $projectRootMsi = "$($env:INPUT_TITLE).msi"
-          $legacyProjectRootMsi = "$($env:INPUT_NAME).msi"
+          # The CLI copies the NSIS setup bundle to project root and removes it
+          # from bundle directory. Check project root first, then bundle fallback.
+          $projectRootSetup = "$($env:INPUT_TITLE).exe"
+          $legacyProjectRootSetup = "$($env:INPUT_NAME).exe"
 
-          if (Test-Path $projectRootMsi) {
-            Move-Item -Path $projectRootMsi -Destination "output\windows\$($env:INPUT_TITLE)_$arch.msi"
-          } elseif (Test-Path $legacyProjectRootMsi) {
-            Move-Item -Path $legacyProjectRootMsi -Destination "output\windows\$($env:INPUT_TITLE)_$arch.msi"
+          if (Test-Path $projectRootSetup) {
+            Move-Item -Path $projectRootSetup -Destination "output\windows\$($env:INPUT_TITLE)_$arch.exe"
+          } elseif (Test-Path $legacyProjectRootSetup) {
+            Move-Item -Path $legacyProjectRootSetup -Destination "output\windows\$($env:INPUT_TITLE)_$arch.exe"
           } else {
             # Check architecture-specific path (x64 builds)
             $triple = if ($arch -eq "arm64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
-            $msiFiles = Get-ChildItem -Path "src-tauri\target\$triple\release\bundle\msi\*.msi" -ErrorAction SilentlyContinue
+            $setupFiles = Get-ChildItem -Path "src-tauri\target\$triple\release\bundle\nsis\*-setup.exe" -ErrorAction SilentlyContinue
 
             # Fallback to generic path
-            if (-not $msiFiles) {
-              $msiFiles = Get-ChildItem -Path "src-tauri\target\release\bundle\msi\*.msi" -ErrorAction SilentlyContinue
+            if (-not $setupFiles) {
+              $setupFiles = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis\*-setup.exe" -ErrorAction SilentlyContinue
             }
 
-            if ($msiFiles) {
-              Move-Item -Path $msiFiles[0].FullName -Destination "output\windows\$($env:INPUT_TITLE)_$arch.msi"
+            if ($setupFiles) {
+              Move-Item -Path $setupFiles[0].FullName -Destination "output\windows\$($env:INPUT_TITLE)_$arch.exe"
             } else {
-              Write-Error "No MSI files found in expected locations"
+              Write-Error "No Windows setup.exe files found in expected locations"
               Write-Host "Searched paths:"
-              Write-Host "  - $projectRootMsi (project root)"
-              Write-Host "  - $legacyProjectRootMsi (project root)"
-              Write-Host "  - src-tauri\target\$triple\release\bundle\msi\"
-              Write-Host "  - src-tauri\target\release\bundle\msi\"
-              Write-Host "`nAll MSI files in target directory:"
-              Get-ChildItem -Path "src-tauri\target\" -Recurse -Name "*.msi" | Write-Host
+              Write-Host "  - $projectRootSetup (project root)"
+              Write-Host "  - $legacyProjectRootSetup (project root)"
+              Write-Host "  - src-tauri\target\$triple\release\bundle\nsis\"
+              Write-Host "  - src-tauri\target\release\bundle\nsis\"
+              Write-Host "`nAll setup.exe files in target directory:"
+              Get-ChildItem -Path "src-tauri\target\" -Recurse -Name "*-setup.exe" | Write-Host
               exit 1
             }
           }
@@ -461,5 +462,5 @@ jobs:
           allowUpdates: true
           omitBody: true
           omitName: true
-          artifacts: "output/windows/*.msi"
+          artifacts: "output/windows/*.exe"
           token: ${{ secrets.GITHUB_TOKEN }}

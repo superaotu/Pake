@@ -2567,7 +2567,7 @@ const WEBVIEW2_LOADER_DLL = 'WebView2Loader.dll';
 class WinBuilder extends BaseBuilder {
     constructor(options) {
         super(options);
-        this.buildFormat = 'msi';
+        this.buildFormat = 'nsis';
         this.keptLoaderDllPath = null;
         const validArchs = ['x64', 'arm64', 'auto'];
         this.buildArch = validArchs.includes(options.targets || '')
@@ -2587,10 +2587,17 @@ class WinBuilder extends BaseBuilder {
     }
     getFileName() {
         const { name } = this.options;
-        const language = this.options.installerLanguage;
-        // WiX names the MSI after the arch itself (x64/arm64), not the macOS-style aarch64.
+        // NSIS names the setup bundle after the arch itself (x64/arm64), not the macOS-style aarch64.
         const targetArch = this.buildArch;
-        return `${name}_${this.options.appVersion}_${targetArch}_${language}`;
+        return `${name}_${this.options.appVersion}_${targetArch}`;
+    }
+    getFileType(target) {
+        return this.buildFormat === 'nsis' ? 'exe' : target;
+    }
+    getBuildAppPath(npmDirectory, fileName, fileType) {
+        const bundleDir = this.buildFormat === 'nsis' ? 'nsis' : fileType.toLowerCase();
+        const installerName = this.buildFormat === 'nsis' ? `${fileName}-setup.exe` : `${fileName}.${fileType}`;
+        return path.join(this.resolveBuildPath(npmDirectory, this.getBasePath()), bundleDir, installerName);
     }
     getBuildCommand(packageManager = 'pnpm') {
         const configPath = path.join('src-tauri', '.pake', 'tauri.conf.json');

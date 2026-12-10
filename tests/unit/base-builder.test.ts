@@ -376,10 +376,11 @@ describe('BaseBuilder guards', () => {
       targets: 'x64',
     } as any);
 
+    const fileName = (builder as any).getFileName();
     const appPath = (builder as any).getBuildAppPath(
       process.cwd(),
-      'ChatGPT_1.0.0_x64_en-US',
-      'msi',
+      fileName,
+      'exe',
     );
     const binaryPath = (builder as any).getRawBinarySourcePath(
       process.cwd(),
@@ -392,8 +393,8 @@ describe('BaseBuilder guards', () => {
         'x86_64-pc-windows-msvc',
         'release',
         'bundle',
-        'msi',
-        'ChatGPT_1.0.0_x64_en-US.msi',
+        'nsis',
+        `${fileName}-setup.exe`,
       ),
     );
     expect(binaryPath).toBe(

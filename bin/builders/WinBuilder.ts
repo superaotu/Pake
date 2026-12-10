@@ -9,7 +9,7 @@ import logger from '@/options/logger';
 const WEBVIEW2_LOADER_DLL = 'WebView2Loader.dll';
 
 export default class WinBuilder extends BaseBuilder {
-  private buildFormat: string = 'msi';
+  private buildFormat: string = 'nsis';
   private buildArch: string;
   private toolchain: 'msvc' | 'gnu';
   private keptLoaderDllPath: string | null = null;
@@ -47,10 +47,29 @@ export default class WinBuilder extends BaseBuilder {
 
   getFileName(): string {
     const { name } = this.options;
-    const language = this.options.installerLanguage;
-    // WiX names the MSI after the arch itself (x64/arm64), not the macOS-style aarch64.
+    // NSIS names the setup bundle after the arch itself (x64/arm64), not the macOS-style aarch64.
     const targetArch = this.buildArch;
-    return `${name}_${this.options.appVersion}_${targetArch}_${language}`;
+    return `${name}_${this.options.appVersion}_${targetArch}`;
+  }
+
+  protected getFileType(target: string): string {
+    return this.buildFormat === 'nsis' ? 'exe' : target;
+  }
+
+  protected getBuildAppPath(
+    npmDirectory: string,
+    fileName: string,
+    fileType: string,
+  ): string {
+    const bundleDir = this.buildFormat === 'nsis' ? 'nsis' : fileType.toLowerCase();
+    const installerName =
+      this.buildFormat === 'nsis' ? `${fileName}-setup.exe` : `${fileName}.${fileType}`;
+
+    return path.join(
+      this.resolveBuildPath(npmDirectory, this.getBasePath()),
+      bundleDir,
+      installerName,
+    );
   }
 
   protected getBuildCommand(packageManager: string = 'pnpm'): ShellCommand {
