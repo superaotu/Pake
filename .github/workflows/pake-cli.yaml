@@ -187,54 +187,54 @@ jobs:
           INPUT_MULTI_ARCH: ${{ inputs.multi_arch }}
           INPUT_TARGETS: ${{ inputs.targets }}
         run: |
-          $args = $env:INPUT_URL, "--name", $env:INPUT_NAME
+          $cliArgs = $env:INPUT_URL, "--name", $env:INPUT_NAME
 
           # Empty environment variables are unset on Windows, so test for null too.
           if (-not [string]::IsNullOrEmpty($env:INPUT_ICON)) {
-            $args += "--icon", $env:INPUT_ICON
+            $cliArgs += "--icon", $env:INPUT_ICON
           }
 
           if (-not [string]::IsNullOrEmpty($env:INPUT_WIDTH)) {
-            $args += "--width", $env:INPUT_WIDTH
+            $cliArgs += "--width", $env:INPUT_WIDTH
           }
 
           if (-not [string]::IsNullOrEmpty($env:INPUT_HEIGHT)) {
-            $args += "--height", $env:INPUT_HEIGHT
+            $cliArgs += "--height", $env:INPUT_HEIGHT
           }
 
           if (-not [string]::IsNullOrEmpty($env:INPUT_MIN_WIDTH)) {
-            $args += "--min-width", $env:INPUT_MIN_WIDTH
+            $cliArgs += "--min-width", $env:INPUT_MIN_WIDTH
           }
 
           if (-not [string]::IsNullOrEmpty($env:INPUT_MIN_HEIGHT)) {
-            $args += "--min-height", $env:INPUT_MIN_HEIGHT
+            $cliArgs += "--min-height", $env:INPUT_MIN_HEIGHT
           }
 
           if (-not [string]::IsNullOrEmpty($env:INPUT_APP_VERSION)) {
-            $args += "--app-version", $env:INPUT_APP_VERSION
+            $cliArgs += "--app-version", $env:INPUT_APP_VERSION
           }
 
           if ($env:INPUT_FULLSCREEN -eq "true") {
-            $args += "--fullscreen"
+            $cliArgs += "--fullscreen"
           }
 
           if ($env:INPUT_HIDE_TITLE_BAR -eq "true") {
-            $args += "--hide-title-bar"
+            $cliArgs += "--hide-title-bar"
           }
 
           if ($env:INPUT_NEW_WINDOW -eq "true") {
-            $args += "--new-window"
+            $cliArgs += "--new-window"
           }
 
           # Native Windows ARM64 runner builds the aarch64-pc-windows-msvc target;
           # x64 runners keep the CLI's default target selection.
           $isArm64 = $env:RUNNER_ARCH -eq "ARM64"
           if ($isArm64) {
-            $args += "--targets", "arm64"
+            $cliArgs += "--targets", "arm64"
           }
 
-          Write-Host "Running: node dist/cli.js $($args -join ' ')"
-          node dist/cli.js $args
+          Write-Host "Running: node dist/cli.js $($cliArgs -join ' ')"
+          node dist/cli.js $cliArgs
 
           # Give the ARM64 MSI an architecture-specific name so it can never
           # collide with (or overwrite) the x64 artifact.
@@ -243,6 +243,13 @@ jobs:
           }
 
           git checkout -- src-tauri/Cargo.lock
+
+      - name: List Windows Installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path . -Recurse -File -Include *.msi,*-setup.exe |
+            Select-Object -ExpandProperty FullName
 
       - name: Upload DMG (macOS)
         if: runner.os == 'macOS'
@@ -294,5 +301,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: ${{ inputs.name }}-Windows${{ runner.arch == 'ARM64' && '-arm64' || '' }}
-          path: ${{ inputs.name }}${{ runner.arch == 'ARM64' && '_arm64' || '' }}.msi
+          path: |
+            **/*.msi
+            **/*-setup.exe
           retention-days: 3
+          if-no-files-found: error
